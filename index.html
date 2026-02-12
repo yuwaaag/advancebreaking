@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <style>
+        body, html { margin: 0; padding: 0; width: 100vw; height: 100vh; overflow: hidden; background: #000; font-family: 'Arial Black', sans-serif; }
+
+        /* Background Image Logic */
+        #news-bg {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            object-fit: cover; opacity: 0.5; filter: blur(5px);
+            transition: opacity 1s ease-in-out;
+        }
+
+        .breaking-container {
+            position: relative; width: 100%; height: 100%;
+            display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
+            border: 10px solid #ffcc00; box-sizing: border-box; z-index: 10;
+        }
+
+        .header-box {
+            position: absolute; top: 50px; text-align: center;
+            background: rgba(204, 0, 0, 0.9); padding: 20px 60px;
+            border: 5px solid #ffcc00; animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); box-shadow: 0 0 20px #ff0000; }
+            100% { transform: scale(1.05); box-shadow: 0 0 50px #ffcc00; }
+        }
+
+        .header-text { font-size: 80px; color: #fff; letter-spacing: 8px; margin: 0; }
+
+        .news-box {
+            width: 100%; background: linear-gradient(to top, rgba(0,0,0,1), rgba(0,0,0,0.8));
+            padding: 40px; border-top: 8px solid #ffcc00;
+        }
+
+        .news-text {
+            font-size: 55px; color: #ffcc00; text-align: center;
+            margin: 0; line-height: 1.2; font-weight: bold;
+            text-shadow: 3px 3px 10px #000;
+        }
+
+        #flash-tag {
+            background: #fff; color: #cc0000; padding: 10px 30px;
+            font-size: 30px; font-weight: bold; margin-bottom: 10px;
+            display: inline-block; border-radius: 5px;
+        }
+    </style>
+</head>
+<body>
+
+<img id="news-bg" src="" alt="Background">
+
+<div class="breaking-container">
+    <div class="header-box">
+        <p class="header-text">BREAKING NEWS</p>
+    </div>
+
+    <div class="news-box">
+        <center><div id="flash-tag">बड़ी खबर</div></center>
+        <p class="news-text" id="headline">कनेक्ट हो रहा है...</p>
+    </div>
+</div>
+
+<audio id="bgMusic" loop>
+    <source src="https://www.soundjay.com/free-music/sounds/action-movie-trailer-01.mp3" type="audio/mpeg">
+</audio>
+<audio id="alertSound">
+    <source src="https://www.soundjay.com/transportation/sounds/jet-passing-by-01.mp3" type="audio/mpeg">
+</audio>
+
+<script>
+    let newsList = [];
+    let currentIndex = 0;
+    const bgMusic = document.getElementById('bgMusic');
+    const alertSound = document.getElementById('alertSound');
+    const headlineElement = document.getElementById('headline');
+    const bgImage = document.getElementById('news-bg');
+
+    async function fetchNews() {
+        // Dainik Bhaskar RSS to JSON
+        const rssUrl = "https://www.bhaskar.com/rss-v1--category-1061.xml"; 
+        const apiUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`;
+
+        try {
+            const response = await fetch(apiUrl);
+            const data = await response.json();
+            if (data.status === 'ok') {
+                newsList = data.items;
+                if(currentIndex === 0) showNextNews();
+            }
+        } catch (e) { console.log("RSS Error"); }
+    }
+
+    function showNextNews() {
+        if (newsList.length === 0) return;
+
+        const item = newsList[currentIndex];
+        
+        // 1. Play Transition Sound (सनसनी वाली आवाज़)
+        alertSound.currentTime = 0;
+        alertSound.volume = 0.5;
+        alertSound.play();
+
+        // 2. Update Image (अगर फीड में इमेज है)
+        if (item.enclosure && item.enclosure.link) {
+            bgImage.src = item.enclosure.link;
+            bgImage.style.opacity = 0.6;
+        } else if (item.thumbnail) {
+            bgImage.src = item.thumbnail;
+            bgImage.style.opacity = 0.6;
+        }
+
+        // 3. Update Text
+        headlineElement.innerText = item.title;
+        
+        // 4. Voice Over
+        speakNews(item.title);
+
+        currentIndex = (currentIndex + 1) % newsList.length;
+
+        // 12 सेकंड बाद अगली न्यूज़ (ताकि आवाज़ और ट्रांज़िशन का समय मिले)
+        setTimeout(showNextNews, 12000);
+    }
+
+    function speakNews(text) {
+        window.speechSynthesis.cancel();
+        const msg = new SpeechSynthesisUtterance();
+        msg.text = "ब्रेकिंग न्यूज़... " + text;
+        msg.lang = 'hi-IN';
+        msg.rate = 0.85;
+        msg.pitch = 1.0;
+        window.speechSynthesis.speak(msg);
+    }
+
+    window.onclick = () => {
+        bgMusic.volume = 0.2; // बैकग्राउंड म्यूजिक हल्का रहेगा
+        bgMusic.play();
+        fetchNews();
+        document.body.style.cursor = "none";
+    };
+
+    // हर 5 मिनट में ताज़ा खबरें लाएं
+    setInterval(fetchNews, 300000);
+</script>
+
+</body>
+</html>
